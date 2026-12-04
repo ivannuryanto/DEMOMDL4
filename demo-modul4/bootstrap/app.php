@@ -3,6 +3,12 @@
 use Illuminate\Foundation\Application;
 use Illuminate\Foundation\Configuration\Exceptions;
 use Illuminate\Foundation\Configuration\Middleware;
+use Illuminate\Database\Eloquent\ModelNotFoundException;
+use Illuminate\Http\Request;
+use App\Http\Middleware\ParseJsonRequest;
+use App\Models\Media;
+use App\Models\User;
+use Symfony\Component\HttpKernel\Exception\NotFoundHttpException;
 
 return Application::configure(basePath: dirname(__DIR__))
     ->withRouting(
@@ -12,8 +18,52 @@ return Application::configure(basePath: dirname(__DIR__))
         health: '/up',
     )
     ->withMiddleware(function (Middleware $middleware) {
-        //
+        $middleware->appendToGroup('api', ParseJsonRequest::class);
     })
     ->withExceptions(function (Exceptions $exceptions) {
-        //
+        $exceptions->render(function (NotFoundHttpException $exception, Request $request) {
+            if (! $request->is('api/*')) {
+                return null;
+            }
+
+            $previous = $exception->getPrevious();
+
+            if ($previous instanceof ModelNotFoundException) {
+                if ($previous->getModel() === Media::class) {
+                    return response()->json([
+                        'message' => 'Media tidak ditemukan.',
+                    ], 404);
+                }
+
+                if ($previous->getModel() === User::class) {
+                    return response()->json([
+                        'message' => 'User tidak ditemukan.',
+                    ], 404);
+                }
+            }
+
+            return null;
+        });
+
+        $exceptions->render(function (ModelNotFoundException $exception, Request $request) {
+            if (! $request->is('api/*')) {
+                return null;
+            }
+
+            if ($exception->getModel() === Media::class) {
+                return response()->json([
+                    'message' => 'Media tidak ditemukan.',
+                ], 404);
+            }
+
+            if ($exception->getModel() === User::class) {
+                return response()->json([
+                    'message' => 'User tidak ditemukan.',
+                ], 404);
+            }
+
+            return response()->json([
+                'message' => 'Data tidak ditemukan.',
+            ], 404);
+        });
     })->create();

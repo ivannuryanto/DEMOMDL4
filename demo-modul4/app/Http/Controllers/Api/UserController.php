@@ -100,6 +100,12 @@ class UserController extends Controller
 
     public function addFavorite(User $user, Media $media): JsonResponse
     {
+        if ($user->collections()->where('media.id', $media->id)->exists()) {
+            return response()->json([
+                'message' => 'Media sudah ditambahkan ke koleksi pengguna ini.',
+            ], 409);
+        }
+
         $user->collections()->syncWithoutDetaching([$media->id]);
 
         return response()->json([
@@ -115,6 +121,12 @@ class UserController extends Controller
 
     public function removeFavorite(User $user, Media $media): JsonResponse
     {
+        if (! $user->collections()->where('media.id', $media->id)->exists()) {
+            return response()->json([
+                'message' => 'Media belum ditambahkan ke koleksi pengguna ini.',
+            ], 404);
+        }
+
         $user->collections()->detach($media->id);
 
         return response()->json([

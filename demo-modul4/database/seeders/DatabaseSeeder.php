@@ -15,9 +15,9 @@ class DatabaseSeeder extends Seeder
     {
         $this->call(MediaSeeder::class);
 
-        User::factory()->create([
-            'name' => 'Ivan',
-            'email' => 'ivan@example.com',
-        ]);
+        User::query()->updateOrCreate(
+            ['email' => 'ivan@example.com'],
+            ['name' => 'Ivan']
+        );
     }
 }
