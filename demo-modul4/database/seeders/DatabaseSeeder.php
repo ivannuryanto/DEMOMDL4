@@ -14,10 +14,15 @@ class DatabaseSeeder extends Seeder
     public function run(): void
     {
         $this->call(MediaSeeder::class);
+        $this->call(UserSeeder::class);
 
         User::query()->updateOrCreate(
-            ['email' => 'ivan@example.com'],
-            ['name' => 'Ivan']
+            ['email' => 'admin@example.com'],
+            [
+                'name' => 'Admin',
+                'password' => 'flipplay123',
+                'role' => 'admin',
+            ]
         );
     }
 }

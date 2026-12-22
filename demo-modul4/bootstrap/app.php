@@ -6,6 +6,7 @@ use Illuminate\Foundation\Configuration\Middleware;
 use Illuminate\Database\Eloquent\ModelNotFoundException;
 use Illuminate\Http\Request;
 use App\Http\Middleware\ParseJsonRequest;
+use App\Http\Middleware\EnsureUserHasRole;
 use App\Models\Media;
 use App\Models\User;
 use Symfony\Component\HttpKernel\Exception\NotFoundHttpException;
@@ -19,8 +20,16 @@ return Application::configure(basePath: dirname(__DIR__))
     )
     ->withMiddleware(function (Middleware $middleware) {
         $middleware->appendToGroup('api', ParseJsonRequest::class);
+        $middleware->alias([
+            'role' => EnsureUserHasRole::class,
+        ]);
     })
     ->withExceptions(function (Exceptions $exceptions) {
+        $exceptions->shouldRenderJsonWhen(
+            fn (Request $request, \Throwable $exception): bool => $request->is('api/*')
+                || $request->expectsJson()
+        );
+
         $exceptions->render(function (NotFoundHttpException $exception, Request $request) {
             if (! $request->is('api/*')) {
                 return null;

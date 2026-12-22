@@ -14,6 +14,7 @@ class Media extends Model
         'episodes',
         'release_year',
         'type',
+        'image_path',
     ];
 
     public function favoritedBy(): BelongsToMany

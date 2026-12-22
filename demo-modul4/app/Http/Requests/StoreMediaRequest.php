@@ -30,6 +30,7 @@ class StoreMediaRequest extends FormRequest
             'episodes' => ['required', 'integer', 'min:1'],
             'release_year' => ['required', 'integer', 'min:1888', 'max:2100'],
             'type' => ['required', 'string', 'max:255'],
+            'image' => ['sometimes', 'nullable', 'file', 'image', 'mimes:jpg,jpeg,png,webp', 'max:2048'],
         ];
     }
 
@@ -55,6 +56,10 @@ class StoreMediaRequest extends FormRequest
             'type.required' => 'Tipe media wajib diisi.',
             'type.string' => 'Tipe media harus berupa teks.',
             'type.max' => 'Tipe media maksimal 255 karakter.',
+            'image.file' => 'File gambar tidak valid.',
+            'image.image' => 'File yang diunggah harus berupa gambar.',
+            'image.mimes' => 'Format gambar harus JPG, JPEG, PNG, atau WEBP.',
+            'image.max' => 'Ukuran gambar maksimal 2 MB.',
         ];
     }
 

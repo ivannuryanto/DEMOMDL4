@@ -1,0 +1,776 @@
+{
+  "info": {
+    "_postman_id": "d73225f3-0cc3-4f82-b4c7-46bfa6c0a3ea",
+    "name": "FlipPlay API - JWT and Creator Studio",
+    "description": "Endpoint tests for JWT authentication, role authorization, public media, Creator Studio, user management, collections, and validation failures.",
+    "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json"
+  },
+  "variable": [
+    { "key": "baseUrl", "value": "http://127.0.0.1:8000" },
+    { "key": "userId", "value": "" },
+    { "key": "managedUserId", "value": "" },
+    { "key": "managedUserToken", "value": "" },
+    { "key": "mediaId", "value": "" },
+    { "key": "userToken", "value": "" },
+    { "key": "adminToken", "value": "" },
+    { "key": "creatorToken", "value": "" },
+    { "key": "creatorEmail", "value": "" },
+    { "key": "userEmail", "value": "" },
+    { "key": "mediaTitle", "value": "" }
+  ],
+  "auth": {
+    "type": "bearer",
+    "bearer": [
+      { "key": "token", "value": "{{adminToken}}", "type": "string" }
+    ]
+  },
+  "item": [
+    {
+      "name": "Authentication",
+      "item": [
+        {
+          "name": "Register user (201)",
+          "event": [
+            {
+              "listen": "prerequest",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.collectionVariables.set('userEmail', 'postman-' + Date.now() + '@example.test');"
+                ]
+              }
+            },
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Registered as user and token returned', function () {",
+                  "  pm.response.to.have.status(201);",
+                  "  const body = pm.response.json();",
+                  "  pm.expect(body.user.role).to.eql('user');",
+                  "  pm.expect(body.access_token).to.be.a('string');",
+                  "  pm.collectionVariables.set('userToken', body.access_token);",
+                  "  pm.collectionVariables.set('userId', body.user.id);",
+                  "});"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "auth": { "type": "noauth" },
+            "method": "POST",
+            "header": [{ "key": "Accept", "value": "application/json" }],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"name\": \"Postman User\",\n  \"email\": \"{{userEmail}}\",\n  \"password\": \"postman123\",\n  \"password_confirmation\": \"postman123\"\n}",
+              "options": { "raw": { "language": "json" } }
+            },
+            "url": "{{baseUrl}}/api/auth/register"
+          }
+        },
+        {
+          "name": "User cannot enter Creator Studio (403)",
+          "request": {
+            "auth": {
+              "type": "bearer",
+              "bearer": [{ "key": "token", "value": "{{userToken}}", "type": "string" }]
+            },
+            "method": "POST",
+            "header": [{ "key": "Accept", "value": "application/json" }],
+            "body": { "mode": "raw", "raw": "{}", "options": { "raw": { "language": "json" } } },
+            "url": "{{baseUrl}}/api/media"
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": { "type": "text/javascript", "exec": ["pm.response.to.have.status(403);"] }
+            }
+          ]
+        },
+        {
+          "name": "Login as admin (200)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Admin role and token returned', function () {",
+                  "  pm.response.to.have.status(200);",
+                  "  const body = pm.response.json();",
+                  "  pm.expect(body.user.role).to.eql('admin');",
+                  "  pm.collectionVariables.set('adminToken', body.access_token);",
+                  "});"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "auth": { "type": "noauth" },
+            "method": "POST",
+            "header": [{ "key": "Accept", "value": "application/json" }],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"email\": \"admin@example.com\",\n  \"password\": \"flipplay123\"\n}",
+              "options": { "raw": { "language": "json" } }
+            },
+            "url": "{{baseUrl}}/api/auth/login"
+          }
+        },
+        {
+          "name": "Create creator (201)",
+          "event": [
+            {
+              "listen": "prerequest",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.collectionVariables.set('creatorEmail', 'creator-' + Date.now() + '@example.test');"
+                ]
+              }
+            },
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Creator account and token returned', function () {",
+                  "  pm.response.to.have.status(201);",
+                  "  const body = pm.response.json();",
+                  "  pm.expect(body.user.role).to.eql('creator');",
+                  "  pm.expect(body.access_token).to.be.a('string');",
+                  "  pm.collectionVariables.set('creatorToken', body.access_token);",
+                  "});"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              { "key": "Accept", "value": "application/json" },
+              { "key": "Content-Type", "value": "application/json" }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"name\": \"Postman Creator\",\n  \"email\": \"{{creatorEmail}}\",\n  \"password\": \"postman123\",\n  \"role\": \"creator\"\n}",
+              "options": { "raw": { "language": "json" } }
+            },
+            "url": "{{baseUrl}}/api/auth/register"
+          }
+        },
+        {
+          "name": "Get current user (200)",
+          "request": {
+            "method": "GET",
+            "header": [{ "key": "Accept", "value": "application/json" }],
+            "url": "{{baseUrl}}/api/auth/me"
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": { "type": "text/javascript", "exec": ["pm.response.to.have.status(200);"] }
+            }
+          ]
+        },
+        {
+          "name": "Login with wrong password (401)",
+          "request": {
+            "auth": { "type": "noauth" },
+            "method": "POST",
+            "header": [{ "key": "Accept", "value": "application/json" }],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"email\": \"admin@example.com\",\n  \"password\": \"wrong-password\"\n}",
+              "options": { "raw": { "language": "json" } }
+            },
+            "url": "{{baseUrl}}/api/auth/login"
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": { "type": "text/javascript", "exec": ["pm.response.to.have.status(401);"] }
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "Public media",
+      "item": [
+        {
+          "name": "List media (200, public)",
+          "request": {
+            "auth": { "type": "noauth" },
+            "method": "GET",
+            "header": [{ "key": "Accept", "value": "application/json" }],
+            "url": "{{baseUrl}}/api/media"
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": { "type": "text/javascript", "exec": ["pm.response.to.have.status(200);"] }
+            }
+          ]
+        },
+        {
+          "name": "Unauthenticated media write rejected (401)",
+          "request": {
+            "auth": { "type": "noauth" },
+            "method": "POST",
+            "header": [{ "key": "Accept", "value": "application/json" }],
+            "body": { "mode": "raw", "raw": "{}", "options": { "raw": { "language": "json" } } },
+            "url": "{{baseUrl}}/api/media"
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": { "type": "text/javascript", "exec": ["pm.response.to.have.status(401);"] }
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "Creator Studio - Media",
+      "item": [
+        {
+          "name": "Create media (201)",
+          "event": [
+            {
+              "listen": "prerequest",
+              "script": {
+                "type": "text/javascript",
+                "exec": ["pm.collectionVariables.set('mediaTitle', 'Postman Media ' + Date.now());"]
+              }
+            },
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Media created', function () {",
+                  "  pm.response.to.have.status(201);",
+                  "  const body = pm.response.json();",
+                  "  pm.collectionVariables.set('mediaId', body.data.id);",
+                  "});"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [{ "key": "Accept", "value": "application/json" }],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"title\": \"{{mediaTitle}}\",\n  \"description\": \"Media untuk pengujian Postman.\",\n  \"genre\": \"Drama\",\n  \"episodes\": 12,\n  \"release_year\": 2025,\n  \"type\": \"Anime\"\n}",
+              "options": { "raw": { "language": "json" } }
+            },
+            "url": "{{baseUrl}}/api/media"
+          }
+        },
+        {
+          "name": "Create media with invalid fields (422)",
+          "request": {
+            "method": "POST",
+            "header": [{ "key": "Accept", "value": "application/json" }],
+            "body": { "mode": "raw", "raw": "{}", "options": { "raw": { "language": "json" } } },
+            "url": "{{baseUrl}}/api/media"
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.response.to.have.status(422);",
+                  "pm.expect(pm.response.json().errors).to.have.property('title');"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Read media detail (200, public)",
+          "request": {
+            "auth": { "type": "noauth" },
+            "method": "GET",
+            "header": [{ "key": "Accept", "value": "application/json" }],
+            "url": "{{baseUrl}}/api/media/{{mediaId}}"
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": { "type": "text/javascript", "exec": ["pm.response.to.have.status(200);"] }
+            }
+          ]
+        },
+        {
+          "name": "Update media with PATCH (200)",
+          "request": {
+            "method": "PATCH",
+            "header": [{ "key": "Accept", "value": "application/json" }],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"description\": \"Diperbarui melalui PATCH.\"\n}",
+              "options": { "raw": { "language": "json" } }
+            },
+            "url": "{{baseUrl}}/api/media/{{mediaId}}"
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": { "type": "text/javascript", "exec": ["pm.response.to.have.status(200);"] }
+            }
+          ]
+        },
+        {
+          "name": "Update media with PUT (200)",
+          "request": {
+            "method": "PUT",
+            "header": [{ "key": "Accept", "value": "application/json" }],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"title\": \"{{mediaTitle}}\",\n  \"description\": \"Diperbarui melalui PUT.\",\n  \"genre\": \"Drama\",\n  \"episodes\": 12,\n  \"release_year\": 2025,\n  \"type\": \"Anime\"\n}",
+              "options": { "raw": { "language": "json" } }
+            },
+            "url": "{{baseUrl}}/api/media/{{mediaId}}"
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": { "type": "text/javascript", "exec": ["pm.response.to.have.status(200);"] }
+            }
+          ]
+        },
+        {
+          "name": "Upload media image (201, choose JPG/PNG/WEBP)",
+          "request": {
+            "method": "POST",
+            "header": [{ "key": "Accept", "value": "application/json" }],
+            "body": {
+              "mode": "formdata",
+              "formdata": [
+                { "key": "title", "value": "Postman Upload {{mediaTitle}}", "type": "text" },
+                { "key": "description", "value": "Upload gambar untuk Postman.", "type": "text" },
+                { "key": "genre", "value": "Drama", "type": "text" },
+                { "key": "episodes", "value": "1", "type": "text" },
+                { "key": "release_year", "value": "2025", "type": "text" },
+                { "key": "type", "value": "Anime", "type": "text" },
+                { "key": "image", "type": "file", "src": null }
+              ]
+            },
+            "url": "{{baseUrl}}/api/media"
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.response.to.have.status(201);",
+                  "pm.expect(pm.response.json().data.image_url).to.include('/storage/media/');"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Reject non-image upload (422, choose TXT file)",
+          "request": {
+            "method": "POST",
+            "header": [{ "key": "Accept", "value": "application/json" }],
+            "body": {
+              "mode": "formdata",
+              "formdata": [
+                { "key": "title", "value": "Invalid Upload {{mediaTitle}}", "type": "text" },
+                { "key": "description", "value": "Invalid upload test.", "type": "text" },
+                { "key": "genre", "value": "Drama", "type": "text" },
+                { "key": "episodes", "value": "1", "type": "text" },
+                { "key": "release_year", "value": "2025", "type": "text" },
+                { "key": "type", "value": "Anime", "type": "text" },
+                { "key": "image", "type": "file", "src": null }
+              ]
+            },
+            "url": "{{baseUrl}}/api/media"
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": { "type": "text/javascript", "exec": ["pm.response.to.have.status(422);"] }
+            }
+          ]
+        },
+        {
+          "name": "Create media with duplicate title (422)",
+          "request": {
+            "method": "POST",
+            "header": [{ "key": "Accept", "value": "application/json" }],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"title\": \"{{mediaTitle}}\",\n  \"description\": \"Duplicate.\",\n  \"genre\": \"Drama\",\n  \"episodes\": 1,\n  \"release_year\": 2025,\n  \"type\": \"Anime\"\n}",
+              "options": { "raw": { "language": "json" } }
+            },
+            "url": "{{baseUrl}}/api/media"
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": { "type": "text/javascript", "exec": ["pm.response.to.have.status(422);"] }
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "Creator Studio - Users",
+      "item": [
+        {
+          "name": "List users (200)",
+          "request": {
+            "method": "GET",
+            "header": [{ "key": "Accept", "value": "application/json" }],
+            "url": "{{baseUrl}}/api/users"
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": { "type": "text/javascript", "exec": ["pm.response.to.have.status(200);"] }
+            }
+          ]
+        },
+        {
+          "name": "Create user (201)",
+          "request": {
+            "method": "POST",
+            "header": [{ "key": "Accept", "value": "application/json" }],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"name\": \"Managed Postman User\",\n  \"email\": \"managed-{{userEmail}}\",\n  \"password\": \"managed123\"\n}",
+              "options": { "raw": { "language": "json" } }
+            },
+            "url": "{{baseUrl}}/api/users"
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.response.to.have.status(201);",
+                  "const body = pm.response.json();",
+                  "pm.collectionVariables.set('managedUserId', body.data.id);",
+                  "pm.collectionVariables.set('managedUserToken', body.access_token);",
+                  "pm.expect(body.data.role).to.eql('user');",
+                  "pm.expect(body.token_type).to.eql('Bearer');",
+                  "pm.expect(body.access_token).to.be.a('string');"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Use token from created user (200)",
+          "request": {
+            "auth": {
+              "type": "bearer",
+              "bearer": [{ "key": "token", "value": "{{managedUserToken}}", "type": "string" }]
+            },
+            "method": "GET",
+            "header": [{ "key": "Accept", "value": "application/json" }],
+            "url": "{{baseUrl}}/api/auth/me"
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.response.to.have.status(200);",
+                  "pm.expect(pm.response.json().user.role).to.eql('user');"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Read user (200)",
+          "request": {
+            "method": "GET",
+            "header": [{ "key": "Accept", "value": "application/json" }],
+            "url": "{{baseUrl}}/api/users/{{managedUserId}}"
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": { "type": "text/javascript", "exec": ["pm.response.to.have.status(200);"] }
+            }
+          ]
+        },
+        {
+          "name": "Update user with PATCH (200)",
+          "request": {
+            "method": "PATCH",
+            "header": [{ "key": "Accept", "value": "application/json" }],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"name\": \"Managed Postman User Updated\"\n}",
+              "options": { "raw": { "language": "json" } }
+            },
+            "url": "{{baseUrl}}/api/users/{{managedUserId}}"
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": { "type": "text/javascript", "exec": ["pm.response.to.have.status(200);"] }
+            }
+          ]
+        },
+        {
+          "name": "Update user with PUT (200)",
+          "request": {
+            "method": "PUT",
+            "header": [{ "key": "Accept", "value": "application/json" }],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"name\": \"Managed Postman User Updated\",\n  \"email\": \"managed-{{userEmail}}\",\n  \"password\": \"managed123\"\n}",
+              "options": { "raw": { "language": "json" } }
+            },
+            "url": "{{baseUrl}}/api/users/{{managedUserId}}"
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": { "type": "text/javascript", "exec": ["pm.response.to.have.status(200);"] }
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "Collections and favorites",
+      "auth": {
+        "type": "bearer",
+        "bearer": [
+          { "key": "token", "value": "{{userToken}}", "type": "string" }
+        ]
+      },
+      "item": [
+        {
+          "name": "Add media to user's collection (200)",
+          "request": {
+            "method": "POST",
+            "header": [{ "key": "Accept", "value": "application/json" }],
+            "url": "{{baseUrl}}/api/users/{{userId}}/collections/{{mediaId}}"
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": { "type": "text/javascript", "exec": ["pm.response.to.have.status(200);"] }
+            }
+          ]
+        },
+        {
+          "name": "Add duplicate collection item (409)",
+          "request": {
+            "method": "POST",
+            "header": [{ "key": "Accept", "value": "application/json" }],
+            "url": "{{baseUrl}}/api/users/{{userId}}/collections/{{mediaId}}"
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": { "type": "text/javascript", "exec": ["pm.response.to.have.status(409);"] }
+            }
+          ]
+        },
+        {
+          "name": "Read user's collection (200)",
+          "request": {
+            "method": "GET",
+            "header": [{ "key": "Accept", "value": "application/json" }],
+            "url": "{{baseUrl}}/api/users/{{userId}}/collections"
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": { "type": "text/javascript", "exec": ["pm.response.to.have.status(200);"] }
+            }
+          ]
+        },
+        {
+          "name": "Read user's favorites (200)",
+          "request": {
+            "method": "GET",
+            "header": [{ "key": "Accept", "value": "application/json" }],
+            "url": "{{baseUrl}}/api/users/{{userId}}/favorites"
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": { "type": "text/javascript", "exec": ["pm.response.to.have.status(200);"] }
+            }
+          ]
+        },
+        {
+          "name": "User cannot read another user's collection (403)",
+          "request": {
+            "method": "GET",
+            "header": [{ "key": "Accept", "value": "application/json" }],
+            "url": "{{baseUrl}}/api/users/{{managedUserId}}/collections"
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": { "type": "text/javascript", "exec": ["pm.response.to.have.status(403);"] }
+            }
+          ]
+        },
+        {
+          "name": "User cannot read another user's favorites (403)",
+          "request": {
+            "method": "GET",
+            "header": [{ "key": "Accept", "value": "application/json" }],
+            "url": "{{baseUrl}}/api/users/{{managedUserId}}/favorites"
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": { "type": "text/javascript", "exec": ["pm.response.to.have.status(403);"] }
+            }
+          ]
+        },
+        {
+          "name": "Remove collection item using favorites route (200)",
+          "request": {
+            "method": "DELETE",
+            "header": [{ "key": "Accept", "value": "application/json" }],
+            "url": "{{baseUrl}}/api/users/{{userId}}/favorites/{{mediaId}}"
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": { "type": "text/javascript", "exec": ["pm.response.to.have.status(200);"] }
+            }
+          ]
+        },
+        {
+          "name": "Add media using favorites route (200)",
+          "request": {
+            "method": "POST",
+            "header": [{ "key": "Accept", "value": "application/json" }],
+            "url": "{{baseUrl}}/api/users/{{userId}}/favorites/{{mediaId}}"
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": { "type": "text/javascript", "exec": ["pm.response.to.have.status(200);"] }
+            }
+          ]
+        },
+        {
+          "name": "Remove collection item (200)",
+          "request": {
+            "method": "DELETE",
+            "header": [{ "key": "Accept", "value": "application/json" }],
+            "url": "{{baseUrl}}/api/users/{{userId}}/collections/{{mediaId}}"
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": { "type": "text/javascript", "exec": ["pm.response.to.have.status(200);"] }
+            }
+          ]
+        },
+        {
+          "name": "Remove missing collection item (404)",
+          "request": {
+            "method": "DELETE",
+            "header": [{ "key": "Accept", "value": "application/json" }],
+            "url": "{{baseUrl}}/api/users/{{userId}}/collections/{{mediaId}}"
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": { "type": "text/javascript", "exec": ["pm.response.to.have.status(404);"] }
+            }
+          ]
+        },
+        {
+          "name": "Cleanup",
+          "item": [
+            {
+              "name": "Logout user token (200)",
+              "request": {
+                "method": "POST",
+                "header": [{ "key": "Accept", "value": "application/json" }],
+                "url": "{{baseUrl}}/api/auth/logout"
+              },
+              "event": [
+                {
+                  "listen": "test",
+                  "script": { "type": "text/javascript", "exec": ["pm.response.to.have.status(200);"] }
+                }
+              ]
+            },
+            {
+              "name": "Revoked token rejected (401)",
+              "request": {
+                "method": "GET",
+                "header": [{ "key": "Accept", "value": "application/json" }],
+                "url": "{{baseUrl}}/api/auth/me"
+              },
+              "event": [
+                {
+                  "listen": "test",
+                  "script": { "type": "text/javascript", "exec": ["pm.response.to.have.status(401);"] }
+                }
+              ]
+            },
+            {
+              "name": "Delete media (200)",
+              "request": {
+                "auth": {
+                  "type": "bearer",
+                  "bearer": [
+                    { "key": "token", "value": "{{adminToken}}", "type": "string" }
+                  ]
+                },
+                "method": "DELETE",
+                "header": [{ "key": "Accept", "value": "application/json" }],
+                "url": "{{baseUrl}}/api/media/{{mediaId}}"
+              },
+              "event": [
+                {
+                  "listen": "test",
+                  "script": { "type": "text/javascript", "exec": ["pm.response.to.have.status(200);"] }
+                }
+              ]
+            },
+            {
+              "name": "Delete managed user (200)",
+              "request": {
+                "auth": {
+                  "type": "bearer",
+                  "bearer": [
+                    { "key": "token", "value": "{{adminToken}}", "type": "string" }
+                  ]
+                },
+                "method": "DELETE",
+                "header": [{ "key": "Accept", "value": "application/json" }],
+                "url": "{{baseUrl}}/api/users/{{managedUserId}}"
+              },
+              "event": [
+                {
+                  "listen": "test",
+                  "script": { "type": "text/javascript", "exec": ["pm.response.to.have.status(200);"] }
+                }
+              ]
+            }
+          ]
+        }
+      ]
+    }
+  ]
+}

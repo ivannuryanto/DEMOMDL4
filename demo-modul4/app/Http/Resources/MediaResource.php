@@ -4,6 +4,7 @@ namespace App\Http\Resources;
 
 use Illuminate\Http\Request;
 use Illuminate\Http\Resources\Json\JsonResource;
+use Illuminate\Support\Facades\Storage;
 
 class MediaResource extends JsonResource
 {
@@ -22,15 +23,10 @@ class MediaResource extends JsonResource
             'episodes' => $this->episodes,
             'release_year' => $this->release_year,
             'type' => $this->type,
-            'collected_by' => $this->relationLoaded('collectedBy')
-                ? $this->collectedBy
-                    ->map(fn ($user) => [
-                        'id' => $user->id,
-                        'name' => $user->name,
-                        'email' => $user->email,
-                    ])
-                    ->values()
-                : [],
+            'image_url' => $this->image_path
+                ? Storage::disk('public')->url($this->image_path)
+                : null,
+            'collected_by' => [],
         ];
     }
 }

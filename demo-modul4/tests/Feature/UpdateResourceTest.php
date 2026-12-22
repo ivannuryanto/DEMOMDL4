@@ -11,6 +11,20 @@ class UpdateResourceTest extends TestCase
 {
     use RefreshDatabase;
 
+    protected function setUp(): void
+    {
+        parent::setUp();
+
+        $creator = User::create([
+            'name' => 'Creator Test',
+            'email' => 'creator@example.test',
+            'password' => 'password123',
+            'role' => 'creator',
+        ]);
+
+        $this->actingAs($creator, 'api');
+    }
+
     public function test_media_json_is_parsed_when_content_type_header_is_missing(): void
     {
         $payload = json_encode([

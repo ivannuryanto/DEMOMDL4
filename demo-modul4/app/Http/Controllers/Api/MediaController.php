@@ -10,6 +10,10 @@ use App\Models\Media;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Http\Resources\Json\AnonymousResourceCollection;
+use Illuminate\Http\UploadedFile;
+use Illuminate\Support\Facades\Storage;
+use RuntimeException;
+use Throwable;
 
 class MediaController extends Controller
 {
@@ -22,7 +26,6 @@ class MediaController extends Controller
             ->when($request->filled('search'), function ($query) use ($request) {
                 $query->where('title', 'like', '%' . trim((string) $request->query('search')) . '%');
             })
-            ->with('collectedBy:id,name,email')
             ->orderBy('id')
             ->get();
 
@@ -34,7 +37,19 @@ class MediaController extends Controller
      */
     public function store(StoreMediaRequest $request): JsonResponse
     {
-        $media = Media::create($request->validated());
+        $data = $request->validated();
+        unset($data['image']);
+        $imagePath = $this->storeImage($request->file('image'));
+
+        try {
+            $media = Media::create([
+                ...$data,
+                'image_path' => $imagePath,
+            ]);
+        } catch (Throwable $exception) {
+            $this->deleteImage($imagePath);
+            throw $exception;
+        }
 
         return (new MediaResource($media))
             ->response()
@@ -46,8 +61,6 @@ class MediaController extends Controller
      */
     public function show(Media $media): MediaResource
     {
-        $media->load('collectedBy:id,name,email');
-
         return new MediaResource($media);
     }
 
@@ -56,7 +69,27 @@ class MediaController extends Controller
      */
     public function update(UpdateMediaRequest $request, Media $media): MediaResource
     {
-        $media->update($request->validated());
+        $data = $request->validated();
+        unset($data['image']);
+
+        if ($request->hasFile('image')) {
+            $newImagePath = $this->storeImage($request->file('image'));
+            $oldImagePath = $media->image_path;
+
+            try {
+                $media->update([
+                    ...$data,
+                    'image_path' => $newImagePath,
+                ]);
+            } catch (Throwable $exception) {
+                $this->deleteImage($newImagePath);
+                throw $exception;
+            }
+
+            $this->deleteImage($oldImagePath);
+        } else {
+            $media->update($data);
+        }
 
         return new MediaResource($media);
     }
@@ -66,10 +99,34 @@ class MediaController extends Controller
      */
     public function destroy(Media $media): JsonResponse
     {
+        $imagePath = $media->image_path;
         $media->delete();
+        $this->deleteImage($imagePath);
 
         return response()->json([
             'message' => 'Media berhasil dihapus.',
         ]);
+    }
+
+    private function storeImage(?UploadedFile $image): ?string
+    {
+        if (! $image) {
+            return null;
+        }
+
+        $path = $image->store('media', 'public');
+
+        if ($path === false) {
+            throw new RuntimeException('Gambar gagal disimpan pada public disk.');
+        }
+
+        return $path;
+    }
+
+    private function deleteImage(?string $path): void
+    {
+        if ($path !== null) {
+            Storage::disk('public')->delete($path);
+        }
     }
 }

@@ -5,16 +5,22 @@ namespace App\Http\Controllers\Api;
 use App\Http\Controllers\Controller;
 use App\Http\Requests\StoreUserRequest;
 use App\Http\Requests\UpdateUserRequest;
-use App\Http\Resources\UserResource;
-use App\Models\User;
-use App\Models\Media;
 use App\Http\Resources\MediaResource;
+use App\Http\Resources\UserResource;
+use App\Models\Media;
+use App\Models\User;
+use App\Services\JwtTokenService;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Http\Resources\Json\AnonymousResourceCollection;
+use Illuminate\Support\Facades\Auth;
 
 class UserController extends Controller
 {
+    public function __construct(private readonly JwtTokenService $tokens)
+    {
+    }
+
     /**
      * Display a listing of the resource.
      */
@@ -36,9 +42,22 @@ class UserController extends Controller
      */
     public function store(StoreUserRequest $request): JsonResponse
     {
-        $user = User::create($request->validated());
+        $data = $request->validated();
+        $role = $data['role'] ?? 'user';
+
+        if ($role === 'creator' && ! $request->user()?->isAdmin()) {
+            return response()->json([
+                'message' => 'Hanya admin yang dapat membuat akun creator.',
+            ], 403);
+        }
+
+        $user = User::create([
+            ...$data,
+            'role' => $role,
+        ]);
 
         return (new UserResource($user))
+            ->additional($this->tokens->issue($user))
             ->response()
             ->setStatusCode(201);
     }
@@ -77,6 +96,8 @@ class UserController extends Controller
 
     public function favorites(User $user): JsonResponse
     {
+        $this->authorizeCollectionAccess($user);
+
         $collections = $user->collections()
             ->orderBy('media.id')
             ->get();
@@ -100,6 +121,8 @@ class UserController extends Controller
 
     public function addFavorite(User $user, Media $media): JsonResponse
     {
+        $this->authorizeCollectionAccess($user);
+
         if ($user->collections()->where('media.id', $media->id)->exists()) {
             return response()->json([
                 'message' => 'Media sudah ditambahkan ke koleksi pengguna ini.',
@@ -121,6 +144,8 @@ class UserController extends Controller
 
     public function removeFavorite(User $user, Media $media): JsonResponse
     {
+        $this->authorizeCollectionAccess($user);
+
         if (! $user->collections()->where('media.id', $media->id)->exists()) {
             return response()->json([
                 'message' => 'Media belum ditambahkan ke koleksi pengguna ini.',
@@ -137,5 +162,16 @@ class UserController extends Controller
     public function removeFromCollection(User $user, Media $media): JsonResponse
     {
         return $this->removeFavorite($user, $media);
+    }
+
+    private function authorizeCollectionAccess(User $user): void
+    {
+        $authenticatedUser = Auth::user();
+
+        abort_unless(
+            $authenticatedUser?->isCreator() || $authenticatedUser?->getAuthIdentifier() === $user->getKey(),
+            403,
+            'Anda hanya dapat mengakses koleksi milik sendiri.'
+        );
     }
 }
