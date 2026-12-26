@@ -9,6 +9,7 @@ let updateRoleViews = () => {};
 let refreshRoleData = async () => {};
 let handleUnauthorized = () => {};
 let enforceCreatorStudioGuard = () => {};
+let logoutCurrentUser = async () => {};
 
 class ApiError extends Error {
     constructor(payload, status) {
@@ -152,12 +153,60 @@ if (
         updateRoleViews(user);
         enforceCreatorStudioGuard();
 
-        if (user) {
+        if (user && currentUser === user) {
             setAuthFeedback('');
             refreshRoleData(user).catch((error) => {
                 console.error('Gagal memuat data akun:', error);
                 setAuthFeedback(error.message || 'Gagal memuat data akun.', true);
             });
+        }
+    };
+
+    logoutCurrentUser = async (accessDeniedMessage = null) => {
+        logoutButton.disabled = true;
+        const logoutRequest = apiRequest('/api/auth/logout', {
+            method: 'POST',
+        });
+        sessionStorage.removeItem(tokenKey);
+
+        if (window.location.hash === '#creator-studio') {
+            window.location.hash = '#jelajahi';
+        }
+
+        setAuthenticatedUser(null);
+
+        if (accessDeniedMessage) {
+            setAuthFeedback(accessDeniedMessage, true);
+            loginError.textContent = accessDeniedMessage;
+            loginError.hidden = false;
+
+            if (!loginDialog.open) {
+                loginDialog.showModal();
+            }
+        }
+
+        try {
+            const payload = await logoutRequest;
+
+            if (!accessDeniedMessage) {
+                setAuthFeedback(payload.message || 'Logout berhasil.');
+            }
+        } catch (error) {
+            console.error('Logout FlipPlay gagal:', error);
+            const errorMessage = error.status === 401
+                ? 'Sesi sudah berakhir. Kamu sudah keluar.'
+                : `${error.message || 'Logout gagal.'} Token lokal tetap dihapus.`;
+            const message = accessDeniedMessage
+                ? `${accessDeniedMessage} ${errorMessage}`
+                : errorMessage;
+            setAuthFeedback(message, true);
+
+            if (accessDeniedMessage) {
+                loginError.textContent = message;
+                loginError.hidden = false;
+            }
+        } finally {
+            logoutButton.disabled = false;
         }
     };
 
@@ -299,27 +348,8 @@ if (
         }
     });
 
-    logoutButton.addEventListener('click', async () => {
-        logoutButton.disabled = true;
-
-        try {
-            const payload = await apiRequest('/api/auth/logout', {
-                method: 'POST',
-            });
-            setAuthFeedback(payload.message || 'Logout berhasil.');
-        } catch (error) {
-            console.error('Logout FlipPlay gagal:', error);
-            setAuthFeedback(error.status === 401
-                ? 'Sesi sudah berakhir. Kamu sudah keluar.'
-                : `${error.message || 'Logout gagal.'} Token lokal tetap dihapus.`, true);
-        } finally {
-            sessionStorage.removeItem(tokenKey);
-            if (window.location.hash === '#creator-studio') {
-                window.location.hash = '#jelajahi';
-            }
-            setAuthenticatedUser(null);
-            logoutButton.disabled = false;
-        }
+    logoutButton.addEventListener('click', () => {
+        void logoutCurrentUser();
     });
 
     restoreSession().finally(() => enforceCreatorStudioGuard());
@@ -329,7 +359,6 @@ if (grid && statusMessage && searchInput && filterList && resultCount) {
     const adminPanel = document.querySelector('#admin-panel');
     const adminUsersStatus = document.querySelector('#admin-users-status');
     const adminUsersList = document.querySelector('#admin-users-list');
-    const createMediaButton = document.querySelector('#media-create-open');
     const creatorStudioLink = document.querySelector('#creator-studio-link');
     const creatorStudioSection = document.querySelector('#creator-studio');
     const creatorMediaOpenButton = document.querySelector('#creator-media-open');
@@ -615,7 +644,7 @@ if (grid && statusMessage && searchInput && filterList && resultCount) {
         }
     };
 
-    const renderAdminUsers = (users) => {
+    const renderUserCollections = (users) => {
         adminUsersList.replaceChildren();
 
         users.forEach((user) => {
@@ -664,8 +693,8 @@ if (grid && statusMessage && searchInput && filterList && resultCount) {
         });
     };
 
-    const loadAdminUsers = async () => {
-        if (currentUser?.role !== 'admin') {
+    const loadUserCollections = async () => {
+        if (currentUser?.role !== 'admin' && currentUser?.role !== 'creator') {
             return;
         }
 
@@ -678,7 +707,7 @@ if (grid && statusMessage && searchInput && filterList && resultCount) {
                 throw new Error('Format daftar pengguna tidak sesuai.');
             }
 
-            renderAdminUsers(payload.data);
+            renderUserCollections(payload.data);
             setPanelStatus(adminUsersStatus, payload.data.length ? '' : 'Belum ada pengguna.');
         } catch (error) {
             console.error('Gagal memuat koleksi pengguna:', error);
@@ -691,8 +720,7 @@ if (grid && statusMessage && searchInput && filterList && resultCount) {
         const isUser = user?.role === 'user';
         const isManager = isAdmin || user?.role === 'creator';
 
-        adminPanel.hidden = !isAdmin;
-        createMediaButton.hidden = !isManager;
+        adminPanel.hidden = !isManager;
         creatorStudioLink.hidden = !isManager;
         creatorStudioSection.hidden = !isManager;
         userCollectionPanel.hidden = !isUser;
@@ -700,7 +728,7 @@ if (grid && statusMessage && searchInput && filterList && resultCount) {
         userCollectionIds = new Set();
         userCollectionGrid.replaceChildren();
 
-        if (!isAdmin) {
+        if (!isManager) {
             adminUsersList.replaceChildren();
             setPanelStatus(adminUsersStatus, '');
         }
@@ -715,17 +743,17 @@ if (grid && statusMessage && searchInput && filterList && resultCount) {
 
         window.location.hash = '#jelajahi';
 
-        if (!currentUser) {
-            setAuthFeedback('Silakan masuk dengan akun creator untuk membuka Creator Studio.', true);
-
-            if (!loginDialog.open) {
-                loginDialog.showModal();
-            }
-
+        if (currentUser) {
+            void logoutCurrentUser(
+                'Akses ditolak. Anda telah logout karena tidak memiliki akses ke Creator Studio.',
+            );
             return;
         }
 
-        setAuthFeedback('Akses ditolak. Creator Studio hanya tersedia untuk creator.', true);
+        const message = 'Akses ditolak. Silakan masuk dengan akun creator atau admin untuk membuka Creator Studio.';
+        setAuthFeedback(message, true);
+        loginError.textContent = message;
+        loginError.hidden = false;
 
         if (!loginDialog.open) {
             loginDialog.showModal();
@@ -735,8 +763,8 @@ if (grid && statusMessage && searchInput && filterList && resultCount) {
     window.addEventListener('hashchange', enforceCreatorStudioGuard);
 
     refreshRoleData = async (user) => {
-        if (user.role === 'admin') {
-            await loadAdminUsers();
+        if (user.role === 'admin' || user.role === 'creator') {
+            await loadUserCollections();
         } else if (user.role === 'user') {
             await loadUserCollection();
         }
@@ -804,14 +832,13 @@ if (grid && statusMessage && searchInput && filterList && resultCount) {
             const payload = await apiRequest(`/api/media/${media.id}`, { method: 'DELETE' });
             setAuthFeedback(payload.message || 'Media berhasil dihapus.');
             await loadMedia();
-            await loadAdminUsers();
+            await loadUserCollections();
         } catch (error) {
             console.error('Gagal menghapus media:', error);
             setAuthFeedback(error.message || 'Media gagal dihapus.', true);
         }
     };
 
-    createMediaButton.addEventListener('click', () => openMediaDialog());
     creatorMediaOpenButton.addEventListener('click', () => openMediaDialog());
     mediaDialogClose.addEventListener('click', () => mediaDialog.close());
     mediaDialog.addEventListener('click', (event) => {
@@ -889,7 +916,7 @@ if (grid && statusMessage && searchInput && filterList && resultCount) {
             editingMedia = null;
             setAuthFeedback(payload.message || (wasEditing ? 'Data media berhasil diperbarui.' : 'Media berhasil ditambahkan.'));
             await loadMedia();
-            await loadAdminUsers();
+            await loadUserCollections();
         } catch (error) {
             console.error('Gagal menyimpan media:', error);
             showFormError(mediaForm, error);
