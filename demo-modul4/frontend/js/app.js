@@ -750,7 +750,7 @@ if (grid && statusMessage && searchInput && filterList && resultCount) {
             return;
         }
 
-        const message = 'Akses ditolak. Silakan masuk dengan akun creator atau admin untuk membuka Creator Studio.';
+        const message = 'Akses ditolaq. Silakan masuk dengan akun creator atau admin untuk membuka Creator Studio.';
         setAuthFeedback(message, true);
         loginError.textContent = message;
         loginError.hidden = false;
