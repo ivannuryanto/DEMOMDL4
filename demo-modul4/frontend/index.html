@@ -95,6 +95,17 @@
             </div>
             <p class="panel-status" id="admin-users-status" role="status" aria-live="polite"></p>
             <div class="admin-user-grid" id="admin-users-list"></div>
+            <div class="admin-selected-user-collection" id="admin-selected-user-collection" hidden>
+                <div class="management-heading">
+                    <div>
+                        <h2 id="admin-selected-user-title">Koleksi pengguna</h2>
+                        <p class="section-description">Media yang disimpan oleh user terpilih.</p>
+                    </div>
+                    <button class="dialog-close" id="admin-selected-user-close" type="button">Tutup</button>
+                </div>
+                <p class="panel-status" id="admin-selected-user-status" role="status" aria-live="polite"></p>
+                <div class="admin-selected-user-grid" id="admin-selected-user-grid"></div>
+            </div>
         </section>
 
         <section class="collection-section" id="user-collection" hidden>
@@ -228,6 +239,25 @@
             <p class="login-error form-error" id="media-form-error" role="alert" hidden></p>
             <p class="login-description" id="media-form-hint">Saat mengedit, hanya bagian yang diubah yang dikirim.</p>
             <button class="primary-button login-submit" id="media-form-submit" type="submit">Simpan media</button>
+        </form>
+        <div class="media-save-loading" id="media-save-loading" role="status" aria-live="polite" hidden>
+            <span class="media-save-spinner" aria-hidden="true"></span>
+            <span>Menyimpan dan memperbarui katalog...</span>
+        </div>
+    </dialog>
+
+    <dialog class="login-dialog delete-dialog" id="delete-media-dialog" aria-labelledby="delete-media-title" aria-describedby="delete-media-message">
+        <form class="login-form" method="dialog">
+            <div class="login-heading-row">
+                <div>
+                    <h2 id="delete-media-title">Hapus media?</h2>
+                    <p class="login-description" id="delete-media-message"></p>
+                </div>
+            </div>
+            <div class="delete-dialog-actions">
+                <button class="logout-button" type="submit" value="cancel">Batal</button>
+                <button class="delete-confirm-button" type="submit" value="confirm">Hapus media</button>
+            </div>
         </form>
     </dialog>
 </body>

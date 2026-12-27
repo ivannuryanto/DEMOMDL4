@@ -359,6 +359,11 @@ if (grid && statusMessage && searchInput && filterList && resultCount) {
     const adminPanel = document.querySelector('#admin-panel');
     const adminUsersStatus = document.querySelector('#admin-users-status');
     const adminUsersList = document.querySelector('#admin-users-list');
+    const selectedUserCollection = document.querySelector('#admin-selected-user-collection');
+    const selectedUserTitle = document.querySelector('#admin-selected-user-title');
+    const selectedUserStatus = document.querySelector('#admin-selected-user-status');
+    const selectedUserGrid = document.querySelector('#admin-selected-user-grid');
+    const selectedUserClose = document.querySelector('#admin-selected-user-close');
     const creatorStudioLink = document.querySelector('#creator-studio-link');
     const creatorStudioSection = document.querySelector('#creator-studio');
     const creatorMediaOpenButton = document.querySelector('#creator-media-open');
@@ -367,9 +372,12 @@ if (grid && statusMessage && searchInput && filterList && resultCount) {
     const userCollectionGrid = document.querySelector('#user-collection-grid');
     const mediaDialog = document.querySelector('#media-dialog');
     const mediaForm = document.querySelector('#media-form');
+    const deleteMediaDialog = document.querySelector('#delete-media-dialog');
+    const deleteMediaMessage = document.querySelector('#delete-media-message');
     const mediaDialogTitle = document.querySelector('#media-dialog-title');
     const mediaDialogClose = document.querySelector('#media-dialog-close');
     const mediaFormSubmit = document.querySelector('#media-form-submit');
+    const mediaSaveLoading = document.querySelector('#media-save-loading');
     const mediaFormError = document.querySelector('#media-form-error');
     const mediaFormHint = document.querySelector('#media-form-hint');
     const mediaImageInput = document.querySelector('#media-image');
@@ -377,6 +385,8 @@ if (grid && statusMessage && searchInput && filterList && resultCount) {
     let userCollectionItems = [];
     let userCollectionIds = new Set();
     let editingMedia = null;
+    let pendingDeleteMedia = null;
+    let selectedUserRequestId = 0;
     let mediaLoaded = false;
     let activeType = 'all';
     let activeSearch = '';
@@ -411,6 +421,8 @@ if (grid && statusMessage && searchInput && filterList && resultCount) {
         grid.replaceChildren();
         resultCount.textContent = `${filteredItems.length} judul`;
         statusMessage.hidden = true;
+        statusMessage.classList.remove('is-loading');
+        statusMessage.removeAttribute('aria-busy');
 
         if (filteredItems.length === 0) {
             const emptyState = document.createElement('div');
@@ -527,6 +539,8 @@ if (grid && statusMessage && searchInput && filterList && resultCount) {
     const loadMedia = async () => {
         statusMessage.hidden = false;
         statusMessage.classList.remove('error');
+        statusMessage.classList.add('is-loading');
+        statusMessage.setAttribute('aria-busy', 'true');
         statusMessage.textContent = 'Lagi nyiapin koleksi...';
         grid.replaceChildren();
 
@@ -543,6 +557,8 @@ if (grid && statusMessage && searchInput && filterList && resultCount) {
             renderMedia();
         } catch (error) {
             console.error('Gagal memuat katalog FlipPlay:', error);
+            statusMessage.classList.remove('is-loading');
+            statusMessage.removeAttribute('aria-busy');
             statusMessage.classList.add('error');
             statusMessage.textContent = 'Koleksi belum bisa dimuat. Pastikan server aktif, lalu coba lagi.';
 
@@ -644,6 +660,69 @@ if (grid && statusMessage && searchInput && filterList && resultCount) {
         }
     };
 
+    const renderSelectedUserCollection = (collections) => {
+        selectedUserGrid.replaceChildren();
+
+        if (collections.length === 0) {
+            const emptyState = document.createElement('p');
+            emptyState.className = 'empty-state';
+            emptyState.textContent = 'User ini belum menyimpan media apa pun.';
+            selectedUserGrid.append(emptyState);
+            return;
+        }
+
+        collections.forEach((media) => {
+            const card = document.createElement('article');
+            card.className = 'admin-selected-user-card';
+
+            const title = document.createElement('h3');
+            title.textContent = media.title || 'Tanpa judul';
+
+            const details = document.createElement('p');
+            details.textContent = [
+                media.type,
+                media.release_year,
+                media.genre,
+                media.episodes ? `${media.episodes} episode` : null,
+            ].filter(Boolean).join(' · ');
+
+            card.append(title, details);
+            selectedUserGrid.append(card);
+        });
+    };
+
+    const viewUserCollection = async (user) => {
+        const requestId = ++selectedUserRequestId;
+        selectedUserCollection.hidden = false;
+        selectedUserTitle.textContent = `Koleksi ${user.name}`;
+        selectedUserGrid.replaceChildren();
+        setPanelStatus(selectedUserStatus, 'Memuat koleksi user...');
+        selectedUserCollection.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
+
+        try {
+            const payload = await apiRequest(`/api/users/${user.id}/collections`);
+            const collections = payload.data?.collections;
+
+            if (!Array.isArray(collections)) {
+                throw new Error('Format koleksi user tidak sesuai.');
+            }
+
+            if (requestId !== selectedUserRequestId) {
+                return;
+            }
+
+            setPanelStatus(selectedUserStatus, '');
+            renderSelectedUserCollection(collections);
+        } catch (error) {
+            if (requestId !== selectedUserRequestId) {
+                return;
+            }
+
+            console.error('Gagal memuat koleksi user:', error);
+            setPanelStatus(selectedUserStatus, error.message || 'Koleksi user gagal dimuat.', true);
+        }
+    };
+
     const renderUserCollections = (users) => {
         adminUsersList.replaceChildren();
 
@@ -678,16 +757,12 @@ if (grid && statusMessage && searchInput && filterList && resultCount) {
                 const emptyMessage = document.createElement('p');
                 emptyMessage.textContent = 'Belum ada film di koleksi.';
                 collectionSection.append(emptyMessage);
-            } else {
-                const list = document.createElement('ul');
-                collections.forEach((media) => {
-                    const item = document.createElement('li');
-                    item.textContent = media.title;
-                    list.append(item);
-                });
-                collectionSection.append(list);
             }
 
+            const actions = document.createElement('div');
+            actions.className = 'media-card-actions';
+            actions.append(createMediaAction('Lihat koleksi user', () => viewUserCollection(user)));
+            collectionSection.append(actions);
             card.append(heading, collectionSection);
             adminUsersList.append(card);
         });
@@ -731,6 +806,10 @@ if (grid && statusMessage && searchInput && filterList && resultCount) {
         if (!isManager) {
             adminUsersList.replaceChildren();
             setPanelStatus(adminUsersStatus, '');
+            selectedUserRequestId += 1;
+            selectedUserCollection.hidden = true;
+            selectedUserGrid.replaceChildren();
+            setPanelStatus(selectedUserStatus, '');
         }
 
         renderMedia();
@@ -823,11 +902,14 @@ if (grid && statusMessage && searchInput && filterList && resultCount) {
         mediaDialog.showModal();
     };
 
-    const deleteMedia = async (media) => {
-        if (!window.confirm(`Hapus "${media.title}" dari katalog?`)) {
-            return;
-        }
+    const deleteMedia = (media) => {
+        pendingDeleteMedia = media;
+        deleteMediaMessage.textContent = `Yakin ingin menghapus "${media.title}" dari katalog?`;
+        deleteMediaDialog.returnValue = '';
+        deleteMediaDialog.showModal();
+    };
 
+    const confirmDeleteMedia = async (media) => {
         try {
             const payload = await apiRequest(`/api/media/${media.id}`, { method: 'DELETE' });
             setAuthFeedback(payload.message || 'Media berhasil dihapus.');
@@ -841,6 +923,25 @@ if (grid && statusMessage && searchInput && filterList && resultCount) {
 
     creatorMediaOpenButton.addEventListener('click', () => openMediaDialog());
     mediaDialogClose.addEventListener('click', () => mediaDialog.close());
+    selectedUserClose.addEventListener('click', () => {
+        selectedUserRequestId += 1;
+        selectedUserCollection.hidden = true;
+        selectedUserGrid.replaceChildren();
+        setPanelStatus(selectedUserStatus, '');
+    });
+    deleteMediaDialog.addEventListener('close', () => {
+        const media = pendingDeleteMedia;
+        pendingDeleteMedia = null;
+
+        if (media && deleteMediaDialog.returnValue === 'confirm') {
+            void confirmDeleteMedia(media);
+        }
+    });
+    deleteMediaDialog.addEventListener('click', (event) => {
+        if (event.target === deleteMediaDialog) {
+            deleteMediaDialog.close();
+        }
+    });
     mediaDialog.addEventListener('click', (event) => {
         if (event.target === mediaDialog) {
             mediaDialog.close();
@@ -850,6 +951,10 @@ if (grid && statusMessage && searchInput && filterList && resultCount) {
     mediaForm.addEventListener('submit', async (event) => {
         event.preventDefault();
         mediaFormSubmit.disabled = true;
+        mediaFormSubmit.dataset.loading = 'true';
+        mediaFormSubmit.setAttribute('aria-busy', 'true');
+        mediaSaveLoading.hidden = false;
+        mediaDialog.setAttribute('aria-busy', 'true');
         resetFormErrors(mediaForm);
         mediaFormSubmit.textContent = 'Menyimpan...';
 
@@ -863,6 +968,8 @@ if (grid && statusMessage && searchInput && filterList && resultCount) {
         };
         const imageFile = mediaImageInput.files?.[0];
         const wasEditing = Boolean(editingMedia);
+        const loadingStartedAt = performance.now();
+        let saveSucceeded = false;
 
         try {
             let payload;
@@ -911,17 +1018,30 @@ if (grid && statusMessage && searchInput && filterList && resultCount) {
                 }
             }
 
-            mediaDialog.close();
-            mediaForm.reset();
-            editingMedia = null;
             setAuthFeedback(payload.message || (wasEditing ? 'Data media berhasil diperbarui.' : 'Media berhasil ditambahkan.'));
             await loadMedia();
             await loadUserCollections();
+            saveSucceeded = true;
         } catch (error) {
             console.error('Gagal menyimpan media:', error);
             showFormError(mediaForm, error);
         } finally {
+            const remainingLoadingTime = 2000 - (performance.now() - loadingStartedAt);
+
+            if (remainingLoadingTime > 0) {
+                await new Promise((resolve) => window.setTimeout(resolve, remainingLoadingTime));
+            }
+
             mediaFormSubmit.disabled = false;
+            delete mediaFormSubmit.dataset.loading;
+            mediaFormSubmit.removeAttribute('aria-busy');
+            mediaSaveLoading.hidden = true;
+            mediaDialog.removeAttribute('aria-busy');
+            if (saveSucceeded) {
+                mediaDialog.close();
+                mediaForm.reset();
+                editingMedia = null;
+            }
             mediaFormSubmit.textContent = editingMedia ? 'Simpan perubahan' : 'Simpan media';
         }
     });
