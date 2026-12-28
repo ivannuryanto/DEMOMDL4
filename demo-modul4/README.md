@@ -12,6 +12,22 @@ Creator Studio untuk mengelola media.
 - REST API
 - Postman
 
+## Fitur Aplikasi
+
+- Katalog media publik dengan pencarian judul dan filter berdasarkan tipe.
+- Pengunjung dapat mendaftar atau masuk. Akun baru otomatis mendapat role
+  `user`; sesi login menggunakan JWT.
+- User dapat menambah media ke koleksi pribadi dan menghapusnya kembali.
+- Creator dan admin dapat mengelola media melalui Creator Studio serta melihat
+  koleksi pengguna melalui panel admin. Endpoint API terlindungi juga
+  menyediakan operasi pengelolaan akun.
+- Navigasi header dan footer menyediakan tautan Jelajahi dan Tentang. Tautan
+  Creator Studio hanya ditampilkan untuk creator dan admin. Pada layar kecil,
+  navigasi header tersedia melalui tombol hamburger.
+- Formulir Hubungi Kami tersedia untuk semua pengunjung dan meminta nama, email,
+  serta pesan. Formulir ini hanya memvalidasi isian di browser; pesan belum
+  dikirim atau disimpan karena belum terhubung ke backend.
+
 ## Cara Menjalankan
 
 1. Masuk ke folder project:
@@ -185,7 +201,7 @@ Role opsional menerima `user` atau `creator` (default `user`). Respons
 `POST /api/users` juga memberikan `access_token` untuk user yang baru dibuat.
 
 Setiap item pada `GET /api/users` dan `GET /api/users/{id}` menyertakan field
-`favorites`, yaitu daftar media yang ditambahkan user tersebut ke favorit.
+`collections`, yaitu daftar media yang ditambahkan user tersebut ke koleksi.
 
 Contoh body user:
 
@@ -198,16 +214,19 @@ Contoh body user:
 }
 ```
 
-## Endpoint Media Favorit
+## Endpoint Koleksi dan Favorit
+
+Kedua pola endpoint berikut mengakses koleksi yang sama. `favorites` merupakan
+alias dari `collections`.
 
 | Method | Endpoint | Akses | Fungsi |
 |---|---|---|---|
-| GET | `/api/users/{user_id}/collections` | JWT; pemilik atau Creator/Admin | Menampilkan koleksi media |
-| POST | `/api/users/{user_id}/collections/{media_id}` | JWT; pemilik atau Creator/Admin | Menambahkan media ke koleksi |
-| DELETE | `/api/users/{user_id}/collections/{media_id}` | JWT; pemilik atau Creator/Admin | Menghapus media dari koleksi |
+| GET | `/api/users/{user_id}/collections` atau `/api/users/{user_id}/favorites` | JWT; pemilik atau Creator/Admin | Menampilkan koleksi media |
+| POST | `/api/users/{user_id}/collections/{media_id}` atau `/api/users/{user_id}/favorites/{media_id}` | JWT; pemilik atau Creator/Admin | Menambahkan media ke koleksi |
+| DELETE | `/api/users/{user_id}/collections/{media_id}` atau `/api/users/{user_id}/favorites/{media_id}` | JWT; pemilik atau Creator/Admin | Menghapus media dari koleksi |
 
 Endpoint koleksi memerlukan JWT. User hanya dapat mengakses koleksinya sendiri;
-Creator dapat mengakses koleksi semua user.
+Creator dan admin dapat mengakses koleksi semua user.
 
 Contoh:
 
