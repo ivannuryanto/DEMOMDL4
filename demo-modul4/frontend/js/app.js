@@ -119,6 +119,10 @@ const registerDialog = document.querySelector('#register-dialog');
 const registerForm = document.querySelector('#register-form');
 const loginOpenButton = document.querySelector('#login-open');
 const loginCloseButton = document.querySelector('#login-close');
+const contactForm = document.querySelector('#contact-form');
+const contactFeedback = document.querySelector('#contact-feedback');
+const navMenuToggle = document.querySelector('#nav-menu-toggle');
+const navLinks = document.querySelector('#nav-links');
 const loginSubmitButton = document.querySelector('#login-submit');
 const loginError = document.querySelector('#login-error');
 const registerSubmitButton = document.querySelector('#register-submit');
@@ -134,6 +138,47 @@ const setAuthFeedback = (message, isError = false) => {
     authFeedback.hidden = !message;
     authFeedback.classList.toggle('error', isError);
 };
+
+if (contactForm && contactFeedback) {
+    contactForm.addEventListener('submit', (event) => {
+        event.preventDefault();
+        contactFeedback.textContent = 'Formulir sudah lengkap, tetapi pesan belum dikirim.';
+    });
+}
+
+if (navMenuToggle && navLinks) {
+    const closeNavigationMenu = () => {
+        navLinks.classList.remove('open');
+        navMenuToggle.setAttribute('aria-expanded', 'false');
+        navMenuToggle.setAttribute('aria-label', 'Buka menu navigasi');
+    };
+
+    navMenuToggle.addEventListener('click', () => {
+        const isExpanded = navMenuToggle.getAttribute('aria-expanded') === 'true';
+        navMenuToggle.setAttribute('aria-expanded', String(!isExpanded));
+        navMenuToggle.setAttribute('aria-label', isExpanded ? 'Buka menu navigasi' : 'Tutup menu navigasi');
+        navLinks.classList.toggle('open', !isExpanded);
+    });
+
+    navLinks.addEventListener('click', (event) => {
+        if (event.target.closest('a')) {
+            closeNavigationMenu();
+        }
+    });
+
+    document.addEventListener('keydown', (event) => {
+        if (event.key === 'Escape' && navMenuToggle.getAttribute('aria-expanded') === 'true') {
+            closeNavigationMenu();
+            navMenuToggle.focus();
+        }
+    });
+
+    document.addEventListener('click', (event) => {
+        if (!event.target.closest('.nav') && navMenuToggle.getAttribute('aria-expanded') === 'true') {
+            closeNavigationMenu();
+        }
+    });
+}
 
 if (
     loginDialog && loginForm && loginOpenButton && loginCloseButton && loginSubmitButton
@@ -365,6 +410,7 @@ if (grid && statusMessage && searchInput && filterList && resultCount) {
     const selectedUserGrid = document.querySelector('#admin-selected-user-grid');
     const selectedUserClose = document.querySelector('#admin-selected-user-close');
     const creatorStudioLink = document.querySelector('#creator-studio-link');
+    const footerCreatorStudioLink = document.querySelector('#footer-creator-studio-link');
     const creatorStudioSection = document.querySelector('#creator-studio');
     const creatorMediaOpenButton = document.querySelector('#creator-media-open');
     const userCollectionPanel = document.querySelector('#user-collection');
@@ -797,6 +843,7 @@ if (grid && statusMessage && searchInput && filterList && resultCount) {
 
         adminPanel.hidden = !isManager;
         creatorStudioLink.hidden = !isManager;
+        footerCreatorStudioLink.hidden = !isManager;
         creatorStudioSection.hidden = !isManager;
         userCollectionPanel.hidden = !isUser;
         userCollectionItems = [];
